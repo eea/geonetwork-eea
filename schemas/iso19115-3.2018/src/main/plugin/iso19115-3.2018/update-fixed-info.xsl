@@ -61,73 +61,7 @@
                 select="/root/mdb:MD_Metadata/mdb:identificationInfo/*/
                               mri:citation/*/cit:identifier/*/mcc:code/*[matches(text(), '^\S*_[ipr]_\S*')]/text()"/>
 
-  <!-- Matching the first gmd:online, we reorder links
-   datashare synch script to catch the first one.
-   We add datashare link if missing or wrong,
-   We copy siblings. -->
-  <xsl:template match="mrd:transferOptions/*/mrd:onLine[1]" priority="2">
-
-    <xsl:variable name="eeaOnLineResource"
-                  select="../mrd:onLine[(*/cit:protocol/*/text() = 'EEA:FILEPATH'
-                                           or */cit:protocol/*/text() = 'EEA:FOLDERPATH')
-                                           and starts-with(*/cit:linkage/gco:CharacterString,
-                                            concat($serverUrl, '/webdav'))]"/>
-
-    <xsl:variable name="hasEEAFile"
-                  select="count($eeaOnLineResource) > 0"/>
-
-    <xsl:variable name="hasNextCloudLink"
-                  select="count(../mrd:onLine/*[cit:linkage/*/text() = concat($serverUrl, '/data/', /root/env/uuid)]) > 0"/>
-
-    <xsl:apply-templates mode="copy-online"
-                         select="$eeaOnLineResource"/>
-
-    <xsl:if test="$hasEEAFile and not($hasNextCloudLink)">
-      <!--
-Dataset identifier
-See https://taskman.eionet.europa.eu/projects/public-docs/wiki/Naming_conventions#1-Dataset-Identifier-convention
- eg. climate-adapt_r_4258_60_arcmin_projected-sea-level-rise_p_2081-2100_v01_r00
- -->
-      <xsl:variable name="datasetIdentifier"
-                    select="/root/mdb:MD_Metadata/mdb:identificationInfo/*/
-                              mri:citation/*/cit:identifier/*/mcc:code/*[matches(text(), '.*_[ipr]_.*')]/text()"/>
-      <xsl:variable name="isPublic"
-                    select="contains($datasetIdentifier, '_p_')"/>
-      <xsl:variable name="isInternal"
-                    select="contains($datasetIdentifier, '_i_')"/>
-      <xsl:variable name="linkLabel"
-                    select="if ($isPublic) then 'Direct download' else if ($isInternal) then 'Direct download (Eionet authentication)' else 'Restricted download (Eionet authentication)'"/>
-
-      <mrd:onLine>
-        <xsl:if test="not($isPublic)">
-          <xsl:attribute name="gco:nilReason" select="'withheld'"/>
-        </xsl:if>
-        <cit:CI_OnlineResource>
-          <cit:linkage>
-            <gco:CharacterString><xsl:value-of select="concat($serverUrl, '/data/', /root/env/uuid)"/></gco:CharacterString>
-          </cit:linkage>
-          <cit:protocol>
-            <gco:CharacterString>WWW:URL</gco:CharacterString>
-          </cit:protocol>
-          <cit:name>
-            <gco:CharacterString><xsl:value-of select="$linkLabel"/></gco:CharacterString>
-          </cit:name>
-          <cit:function>
-            <cit:CI_OnLineFunctionCode codeList="https://standards.iso.org/iso/19139/resources/gmxCodelists.xml#CI_OnLineFunctionCode"
-                                       codeListValue="download" />
-          </cit:function>
-        </cit:CI_OnlineResource>
-      </mrd:onLine>
-    </xsl:if>
-
-    <xsl:apply-templates mode="copy-online"
-                         select="../mrd:onLine except $eeaOnLineResource"/>
-
-  </xsl:template>
-
-
-  <xsl:template mode="copy-online"
-                match="mrd:onLine[
+  <xsl:template match="mrd:onLine[
                           starts-with(*/cit:linkage/gco:CharacterString, 'https://land.copernicus.eu')
                           and ends-with(*/cit:linkage/gco:CharacterString, 'tab=download')
                           and (not(*/cit:name) or */cit:name/gco:CharacterString = '')]"
@@ -147,8 +81,7 @@ See https://taskman.eionet.europa.eu/projects/public-docs/wiki/Naming_convention
     </xsl:copy>
   </xsl:template>
 
-  <xsl:template mode="copy-online"
-                match="mrd:onLine[starts-with(*/cit:protocol/gco:CharacterString, 'EEA')
+  <xsl:template match="mrd:onLine[starts-with(*/cit:protocol/gco:CharacterString, 'EEA')
                                   or starts-with(*/cit:linkage/*/text(), 'https://taskman.eionet.europa.eu/issues')]">
     <xsl:variable name="datasetIdentifier"
                   select="/root/mdb:MD_Metadata/mdb:identificationInfo/*/
@@ -165,32 +98,6 @@ See https://taskman.eionet.europa.eu/projects/public-docs/wiki/Naming_convention
       <xsl:apply-templates select="*"/>
     </xsl:copy>
   </xsl:template>
-
-  <xsl:template priority="10"
-                match="cit:CI_OnlineResource[cit:protocol/gco:CharacterString = 'EEA:FOLDERPATH']/cit:linkage/gco:CharacterString[starts-with(., concat($serverUrl, '/webdav/datastore'))]">
-    <xsl:copy>
-      <xsl:apply-templates select="@*"/>
-      <xsl:variable name="isPublic"
-                    select="contains($eeaDatasetIdentifier, '_p_')"/>
-      <xsl:variable name="isInternal"
-                    select="contains($eeaDatasetIdentifier, '_i_')"/>
-
-      <xsl:variable name="folder"
-                    select="if ($isPublic) then 'public' else if($isInternal) then 'internal' else 'restricted'"/>
-      <xsl:value-of select="concat($serverUrl, '/webdav/datastore/', $folder, '/', $eeaDatasetIdentifier)"/>
-    </xsl:copy>
-  </xsl:template>
-
-  <xsl:template mode="copy-online"
-                match="mrd:onLine">
-    <xsl:copy>
-      <xsl:apply-templates select="*"/>
-    </xsl:copy>
-  </xsl:template>
-
-  <!-- We skip those not in first position as they are copied by previous template. -->
-  <xsl:template match="mrd:transferOptions/*/mrd:onLine"/>
-
 
 
   <xsl:template match="mri:graphicOverview/*/mcc:fileName/*[text() = 'https://sdi.eea.europa.eu/public/catalogue-graphic-overview/REPLACEBYUUID.png']">

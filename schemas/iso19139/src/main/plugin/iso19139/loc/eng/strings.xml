@@ -74,7 +74,7 @@
       </div>
     </div>
   </eea-lineage>
-  <eea-add-datasharelink>Add Webdav default link</eea-add-datasharelink>
+  <eea-add-datasharelink>Add Direct download link</eea-add-datasharelink>
 
   <eea-add-statistical-measures>Add statistical measures</eea-add-statistical-measures>
   <eea-mmu>Minimum Mapping Unit (ha)</eea-mmu>

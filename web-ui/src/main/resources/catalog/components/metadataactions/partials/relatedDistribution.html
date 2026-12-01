@@ -11,7 +11,7 @@
     data-ng-init="mainType = config.getType(r, 'onlines');
                      badge = config.getBadgeLabel(mainType, r);
                      icon = config.getClassIcon(mainType);
-                     isEeaDirectDownload = r.locUrl.indexOf('https://sdi.eea.europa.eu/data/') === 0;"
+                     isEeaDirectDownload = r.locUrl.indexOf('/data/' + md.uuid) !== -1;"
     class="row list-group-item gn-related-item gn-related-onlines gn-relation-type-{{mainType}}"
     data-ng-repeat="r in distributions | orderBy:getOrderBy"
     data-ng-if="!editable"

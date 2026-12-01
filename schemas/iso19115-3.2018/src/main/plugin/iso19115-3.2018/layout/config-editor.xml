@@ -755,11 +755,12 @@
               </snippet>
             </template>
           </action>
+
           <action type="process"
                   process="eea-add-datasharelink"
                   btnLabel="eea-add-datasharelink"
                   btnClass="fa fa-fw fa-download"
-                  if="count(*/mdb:distributionInfo/*/mrd:transferOptions/*/mrd:onLine/*[starts-with(cit:linkage/*/text(), 'https://sdi.eea.europa.eu/webdav/datastore')]) = 0"
+                  if="count(*/mdb:distributionInfo/*/mrd:transferOptions/*/mrd:onLine/*[starts-with(cit:linkage/*/text(), 'https://sdi.eea.europa.eu/data/')]) = 0"
                   or="onLine"
                   in="/mdb:MD_Metadata/mdb:distributionInfo/*/mrd:transferOptions/*"/>
 

@@ -52,11 +52,10 @@
   <xsl:variable name="serverUrl" select="util:getSettingValue('serverUrl')" />
 
   <xsl:variable name="hasEEAFile"
-                select="count(/mdb:MD_Metadata/mdb:distributionInfo/*/mrd:transferOptions/*/mrd:onLine[(
-                                                         */cit:protocol/*/text() = 'EEA:FILEPATH'
-                                                         or */cit:protocol/*/text() = 'EEA:FOLDERPATH')
+                select="count(/mdb:MD_Metadata/mdb:distributionInfo/*/mrd:transferOptions/*/mrd:onLine[
+                                                         */cit:protocol/*/text() = 'WWW:URL'
                                                          and starts-with(*/cit:linkage/gco:CharacterString,
-                                                         concat($serverUrl, '/webdav'))]) > 0"/>
+                                                         concat($serverUrl, '/data'))]) > 0"/>
 
   <xsl:variable name="hasTransferOptions"
                 select="count(/mdb:MD_Metadata/mdb:distributionInfo/*/mrd:transferOptions/*) > 0"/>
@@ -91,8 +90,8 @@
 
   <xsl:template name="add-datasharelink">
     <xsl:if test="$datasetIdentifier != ''">
-      <xsl:variable name="folder"
-                    select="if ($isPublic) then 'public' else if($isInternal) then 'internal' else 'restricted'"/>
+      <xsl:variable name="linkLabel"
+                    select="if ($isPublic) then 'Direct download' else if ($isInternal) then 'Direct download (Require authentication)' else 'Restricted download (Require authentication)'"/>
 
       <mrd:onLine>
         <xsl:if test="not($isPublic)">
@@ -100,11 +99,14 @@
         </xsl:if>
         <cit:CI_OnlineResource>
           <cit:linkage>
-            <gco:CharacterString><xsl:value-of select="concat($serverUrl, '/webdav/datastore/', $folder, '/', $datasetIdentifier)"/></gco:CharacterString>
+            <gco:CharacterString><xsl:value-of select="concat($serverUrl, '/data/', $uuid)"/></gco:CharacterString>
           </cit:linkage>
           <cit:protocol>
-            <gco:CharacterString>EEA:FOLDERPATH</gco:CharacterString>
+            <gco:CharacterString>WWW:URL</gco:CharacterString>
           </cit:protocol>
+          <cit:name>
+            <gco:CharacterString><xsl:value-of select="$linkLabel"/></gco:CharacterString>
+          </cit:name>
           <cit:function>
             <cit:CI_OnLineFunctionCode codeList="http://standards.iso.org/iso/19139/resources/gmxCodelists.xml#CI_OnLineFunctionCode"
                                        codeListValue="download"/>

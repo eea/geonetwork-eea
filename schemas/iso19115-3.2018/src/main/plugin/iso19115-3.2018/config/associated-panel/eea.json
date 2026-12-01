@@ -136,7 +136,7 @@
       {
         "group": "onlineDownload",
         "extendWithDataFormats": false,
-        "label": "Direct download (Eionet authentication)",
+        "label": "Direct download (Require authentication)",
         "copyLabel": "name",
         "icon": "fa gn-icon-onlinesrc",
         "process": "onlinesrc-add",
@@ -162,6 +162,32 @@
         }
       },
       {
+        "group": "onlineDownload",
+        "extendWithDataFormats": false,
+        "label": "Direct link to a file from the datastore",
+        "sources": {
+          "filestore": true
+        },
+        "icon": "fa gn-icon-onlinesrc",
+        "process": "onlinesrc-add",
+        "fields": {
+          "url": {
+            "isMultilingual": false
+          },
+          "protocol": {
+            "value": "WWW:DOWNLOAD:",
+            "hidden": true,
+            "isMultilingual": false
+          },
+          "name": {},
+          "desc": {},
+          "function": {
+            "value": "download",
+            "hidden": true,
+            "isMultilingual": false
+          }
+        }
+      },{
         "group": "onlineDownload",
         "extendWithDataFormats": false,
         "label": "Other download link (e.g. connection to WEkEO or CLMS download)",
