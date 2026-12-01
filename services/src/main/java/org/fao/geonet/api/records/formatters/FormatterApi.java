@@ -34,8 +34,6 @@ import java.util.stream.Collectors;
 import jeeves.server.context.ServiceContext;
 import jeeves.server.dispatchers.ServiceManager;
 import jeeves.xlink.Processor;
-import net.lightbody.bmp.BrowserMobProxy;
-import net.lightbody.bmp.client.ClientUtil;
 import org.apache.commons.lang.StringUtils;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpUriRequest;
@@ -64,13 +62,6 @@ import org.jdom.JDOMException;
 import org.jdom.Namespace;
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.openqa.selenium.Pdf;
-import org.openqa.selenium.Proxy;
-import org.openqa.selenium.chrome.ChromeDriver;
-import org.openqa.selenium.chrome.ChromeOptions;
-import org.openqa.selenium.logging.LogType;
-import org.openqa.selenium.print.PrintOptions;
-import org.openqa.selenium.remote.CapabilityType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEvent;
 import org.springframework.context.ApplicationListener;
@@ -119,12 +110,6 @@ public class FormatterApi extends AbstractFormatService implements ApplicationLi
 
     @Autowired
     LanguageUtils languageUtils;
-
-    @Autowired
-    SettingManager settingManager;
-
-    @Autowired
-    SeleniumHeaderModifier seleniumHeaderModifier;
 
     @Autowired
     IsoLanguagesMapper isoLanguagesMapper;
@@ -224,84 +209,6 @@ public class FormatterApi extends AbstractFormatService implements ApplicationLi
         return formatters;
     }
 
-
-    @RequestMapping(value = {
-        "/{portal}/api/records/{metadataUuid}/formatters/{formatterId:.+}.pdf"
-    },
-        method = RequestMethod.GET,
-        produces = {
-            "application/pdf"
-        })
-    @io.swagger.v3.oas.annotations.Operation(
-        summary = "Get a metadata record in PDF format"
-    )
-    public void getRecordFormattedAsPdfBy(
-        @Parameter(
-            description = "Formatter type to use."
-        )
-        @PathVariable(
-            value = "formatterId"
-        ) final String formatterId,
-        @Parameter(
-            description = API_PARAM_RECORD_UUID,
-            required = true)
-        @PathVariable
-        String metadataUuid,
-        @Parameter(
-            description = "Optional language ISO 3 letters code to override HTTP Accept-language header.",
-            required = false
-        )
-        @RequestParam(
-            value = "language",
-            required = false)
-        final String iso3lang,
-        @Parameter(description = "Download the approved version",
-            required = false)
-        @RequestParam(required = false, defaultValue = "true")
-        boolean approved,
-        HttpServletRequest servletRequest,
-        HttpServletResponse servletResponse) throws Exception {
-        ApiUtils.canViewRecord(metadataUuid, false, servletRequest);
-
-        BrowserMobProxy proxy = seleniumHeaderModifier.getProxyForUserSession(servletRequest);
-        try {
-            ChromeOptions options = new ChromeOptions();
-            options.addArguments("--headless");
-            options.addArguments("--disable-gpu");
-
-            // Init driver without proxy which cause issue downloading the driver
-            // error sending request for url (https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json)
-            new ChromeDriver(options).quit();
-
-            // Proxy to inject current user session
-            Proxy seleniumProxy = ClientUtil.createSeleniumProxy(proxy);
-            seleniumProxy.setNoProxy("<-loopback>,accounts.google.com,content-autofill.googleapis.com,optimizationguide-pa.googleapis.com,googlechromelabs.github.io");
-            options.setCapability(CapabilityType.PROXY, seleniumProxy);
-            ChromeDriver driver = new ChromeDriver(options);
-
-            Locale locale = languageUtils.parseAcceptLanguage(servletRequest.getLocales());
-            String language = getLanguage(iso3lang, locale);
-
-            String urlParameters = servletRequest.getParameterMap().entrySet().stream().map(e -> {
-                String[] values = e.getValue();
-                return Arrays.stream(values).map(v -> e.getKey() + "=" + v).collect(Collectors.joining("&"));
-            }).collect(Collectors.joining("&"));
-            String formatterUrl = "default".equals(formatterId)
-                ? String.format("%s/catalog.search#/metadata/%s", language, metadataUuid)
-                : String.format("api/records/%s/formatters/%s?%s", metadataUuid, formatterId, urlParameters);
-
-            driver.get(settingManager.getNodeURL() + formatterUrl);
-            Pdf pdf = driver.print(new PrintOptions());
-            byte[] pdfContent = Base64.getDecoder().decode(pdf.getContent());
-            String filename = "metadata-" + metadataUuid + "-" + formatterId + ".pdf";
-            servletResponse.addHeader("Content-Disposition", "inline; filename=\"" + filename + "\"");
-            servletResponse.setStatus(HttpServletResponse.SC_OK);
-            servletResponse.getOutputStream().write(pdfContent);
-            driver.quit();
-        } finally {
-            proxy.stop();
-        }
-    }
 
     @RequestMapping(value = {
         "/{portal}/api/records/{metadataUuid}/formatters/{formatterId:.+}"
