@@ -101,6 +101,24 @@
             internalGroupsProfiles: gnShareConstants.internalGroupsProfiles
           });
 
+          // Operations managed by the catalogue for some groups, not editable here
+          // (eg. EEA / download set from the resource identifier, see
+          // eea.resourceaccess.groups.* in config.properties).
+          scope.isReadOnlyOperation = function (group, key) {
+            return (
+              angular.isArray(group.readOnlyOperations) &&
+              group.readOnlyOperations.indexOf(key) !== -1
+            );
+          };
+          scope.isReadOnlyGroup = function (group) {
+            return (
+              angular.isArray(group.readOnlyOperations) &&
+              Object.keys(group.operations || {}).every(function (key) {
+                return group.readOnlyOperations.indexOf(key) !== -1;
+              })
+            );
+          };
+
           if (angular.isUndefined(scope.id)) {
             scope.alertMsg = true;
           }
@@ -244,6 +262,9 @@
           };
           scope.checkAll = function (group) {
             angular.forEach(group.operations, function (value, key) {
+              if (scope.isReadOnlyOperation(group, key)) {
+                return;
+              }
               if (scope.isAllowed(group, key)) {
                 group.operations[key] = group.isCheckedAll === true;
               }

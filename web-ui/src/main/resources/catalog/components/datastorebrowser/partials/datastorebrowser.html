@@ -1,31 +1,57 @@
 <div class="gn-datastore-browser" data-ng-if="loading || error || tree.count > 0">
-  <div class="flex-row flex-align-center gn-datastore-browser-header">
-    <!-- Root node: collapsed on load, click to show the files -->
-    <a
-      href=""
-      class="flex-row flex-align-center flex-grow gn-datastore-root"
-      data-ng-click="toggleRoot()"
-      aria-expanded="{{rootExpanded}}"
-    >
-      <i
-        class="fa fa-fw text-muted"
-        data-ng-class="rootExpanded ? 'fa-caret-down' : 'fa-caret-right'"
+  <!-- Header: same icon / title / actions grid as the other distribution rows -->
+  <div class="clearfix gn-datastore-browser-header">
+    <div class="gn-related-icon-col col-xs-2 col-sm-2 text-center">
+      <a
+        href=""
+        class="gn-datastore-root"
+        data-ng-click="toggleRoot()"
         aria-hidden="true"
-      ></i>
-      <h2 data-translate="">datastoreBrowserTitle</h2>
-      <span class="text-muted text-nowrap" data-ng-if="tree.count > 0">
+        tabindex="-1"
+      >
+        <i
+          class="fa fa-fw"
+          data-ng-class="rootExpanded ? 'fa-folder-open' : 'fa-folder'"
+        ></i>
+      </a>
+    </div>
+    <div class="col-xs-10 col-sm-7">
+      <h3>
+        <!-- Root node: collapsed on load, click to show the files -->
+        <a
+          href=""
+          class="gn-datastore-root"
+          data-ng-click="toggleRoot()"
+          aria-expanded="{{rootExpanded}}"
+        >
+          <span data-translate="">datastoreBrowserTitle</span>
+        </a>
+      </h3>
+      <p class="text-muted" data-ng-if="tree.count > 0">
         <span class="badge">{{tree.count}}</span> {{tree.humanSize}}
-      </span>
-    </a>
-    <div class="btn-group btn-group-sm" data-ng-if="tree.folders.length > 0">
-      <button type="button" class="btn btn-default" data-ng-click="expandAll()">
-        <i class="fa fa-fw fa-plus-square-o" aria-hidden="true"></i>
-        <span class="hidden-xs" data-translate="">datastoreBrowserExpandAll</span>
-      </button>
-      <button type="button" class="btn btn-default" data-ng-click="collapseAll()">
-        <i class="fa fa-fw fa-minus-square-o" aria-hidden="true"></i>
-        <span class="hidden-xs" data-translate="">datastoreBrowserCollapseAll</span>
-      </button>
+      </p>
+    </div>
+    <div class="col-xs-12 col-sm-3" data-ng-if="rootExpanded && tree.folders.length > 0">
+      <div class="btn-group btn-group-sm btn-group-justified">
+        <a
+          href=""
+          role="button"
+          class="btn btn-default"
+          data-ng-click="expandAll()"
+          title="{{'datastoreBrowserExpandAll' | translate}}"
+        >
+          <i class="fa fa-fw fa-plus-square-o" aria-hidden="true"></i>
+        </a>
+        <a
+          href=""
+          role="button"
+          class="btn btn-default"
+          data-ng-click="collapseAll()"
+          title="{{'datastoreBrowserCollapseAll' | translate}}"
+        >
+          <i class="fa fa-fw fa-minus-square-o" aria-hidden="true"></i>
+        </a>
+      </div>
     </div>
   </div>
 
@@ -86,11 +112,6 @@
           download="{{row.item.name}}"
           >{{row.item.name}}</a
         >
-        <i
-          class="fa fa-fw fa-lock text-danger"
-          data-ng-if="row.item.visibility === 'PRIVATE'"
-          title="{{'datastoreBrowserPrivate' | translate}}"
-        ></i>
         <span class="text-muted text-nowrap hidden-xs gn-datastore-meta">
           {{row.item.humanSize}}
           <span data-ng-if="row.item.lastModification">

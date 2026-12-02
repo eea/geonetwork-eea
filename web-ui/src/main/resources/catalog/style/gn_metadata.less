@@ -829,30 +829,23 @@ ul.container-list {
 // Record view / Datastore browser (gnDatastoreBrowser)
 .gn-datastore-browser {
   .gn-datastore-browser-header {
-    flex-wrap: wrap;
-    gap: 10px;
-    h2 {
+    p {
       margin: 0;
-      line-height: 1.2;
+    }
+    .gn-related-icon-col .gn-datastore-root {
+      color: @text-color;
     }
   }
   .gn-datastore-root {
-    gap: 8px;
-    color: @text-color;
+    color: @link-color;
     text-decoration: none;
     &:hover,
     &:focus {
-      text-decoration: none;
-      color: @text-color;
-    }
-    &:hover h2 {
       color: @link-hover-color;
+      text-decoration: none;
     }
     &:focus:not(:focus-visible) {
       outline: none;
-    }
-    .badge {
-      vertical-align: middle;
     }
   }
   .list-group {
