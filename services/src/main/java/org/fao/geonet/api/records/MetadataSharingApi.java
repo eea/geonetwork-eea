@@ -101,6 +101,32 @@ public class MetadataSharingApi {
     /**
      * Language utils used to detect the requested language.
      */
+    /**
+     * EEA / Groups for which download is set from the resource identifier
+     * (see EeaResourceAccessListener). Their privileges are not editable in the privileges panel.
+     */
+    @org.springframework.beans.factory.annotation.Value("${eea.resourceaccess.groups.internal}")
+    private String eeaInternalGroupNames;
+
+    @org.springframework.beans.factory.annotation.Value("${eea.resourceaccess.groups.restricted}")
+    private String eeaRestrictedGroupNames;
+
+    private List<String> getReadOnlyOperations(Group group) {
+        List<String> readOnly = new ArrayList<>();
+        java.util.Set<String> names = java.util.stream.Stream.of(eeaInternalGroupNames, eeaRestrictedGroupNames)
+            .filter(java.util.Objects::nonNull)
+            .flatMap(v -> java.util.Arrays.stream(v.split(",")))
+            .map(String::trim)
+            .collect(Collectors.toSet());
+        if (names.contains(group.getName())) {
+            // The full row is read-only
+            for (ReservedOperation operation : ReservedOperation.values()) {
+                readOnly.add(operation.name());
+            }
+        }
+        return readOnly;
+    }
+
     @Autowired
     LanguageUtils languageUtils;
 
@@ -585,6 +611,7 @@ public class MetadataSharingApi {
 
                 // Restrict changing privileges for groups with a required profile for setting privileges set
                 groupPrivilege.setRestricted(!metadataPublicationService.canUserChangePrivilegesForGroup(context, g));
+                groupPrivilege.setReadOnlyOperations(getReadOnlyOperations(g));
 
                 //--- get all operations that this group can do on given metadata
                 Specification<OperationAllowed> hasGroupIdAndMetadataId =
@@ -713,6 +740,7 @@ public class MetadataSharingApi {
                 result.setGroup(x.getGroup());
                 result.setReserved(x.isReserved());
                 result.setRestricted(x.isRestricted());
+                result.setReadOnlyOperations(x.getReadOnlyOperations());
                 result.setRecordPrivilege(x.isRecordPrivilege());
                 result.setUserGroup(x.isUserGroup());
                 result.setUserProfile(x.getUserProfiles());
@@ -874,6 +902,7 @@ public class MetadataSharingApi {
             // Restrict changing privileges for groups with a required profile for setting privileges set
             groupPrivilege.setRestricted(!metadataPublicationService.canUserChangePrivilegesForGroup(context, g));
             groupPrivilege.setUserGroup(userGroups.contains(g.getId()));
+            groupPrivilege.setReadOnlyOperations(getReadOnlyOperations(g));
 
             Map<String, Boolean> operations = new HashMap<>(allOperations.size());
             for (Operation o : allOperations) {

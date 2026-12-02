@@ -143,7 +143,8 @@
               type="checkbox"
               name="{{g.group + '-' + key}}"
               data-ng-click="selectPrivilege()"
-              data-ng-disabled="g.privileges[key].disabled || g.restricted"
+              data-ng-disabled="g.privileges[key].disabled || g.restricted || isReadOnlyOperation(g, key)"
+              title="{{isReadOnlyOperation(g, key) ? ('readOnlyGroupPrivileges' | translate) : ''}}"
               data-ng-model="g.operations[key]"
             />
             <i
@@ -160,7 +161,7 @@
               type="checkbox"
               data-ng-change="checkAll(g)"
               data-ng-model="g.isCheckedAll"
-              data-ng-disabled="g.restricted"
+              data-ng-disabled="g.restricted || isReadOnlyGroup(g)"
             />
           </td>
           <td class="text-center" data-ng-if="displayProfile">

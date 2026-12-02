@@ -217,6 +217,7 @@
     "mapLoadError": "Failed to load map from '{{url}}'.",
     "emptyMapLoadError": "Map from '{{url}}' is empty.",
     "privilegesUpdated": "Privileges updated.",
+    "readOnlyGroupPrivileges": "Privileges for this group are managed by the catalogue. Download is set automatically from the resource identifier (_p_, _i_, _r_) when saving the record.",
     "privilegesUpdatedError": "Error occurred while updating privileges.",
     "password": "Password",
     "passwordMinlength": "Password must contain at least {{length}} characters!",

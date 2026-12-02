@@ -37,6 +37,10 @@ public class GroupPrivilege extends GroupOperations {
     private boolean reserved;
     private boolean restricted;
     private boolean recordPrivilege;
+    /**
+     * Operations which can't be changed for this group (eg. EEA / download set from the resource identifier).
+     */
+    private List<String> readOnlyOperations = new java.util.ArrayList<>();
 
     public List<Profile> getUserProfiles() {
         return userProfiles;
@@ -76,5 +80,13 @@ public class GroupPrivilege extends GroupOperations {
 
     public void setRecordPrivilege(boolean recordPrivilege) {
         this.recordPrivilege = recordPrivilege;
+    }
+
+    public List<String> getReadOnlyOperations() {
+        return readOnlyOperations;
+    }
+
+    public void setReadOnlyOperations(List<String> readOnlyOperations) {
+        this.readOnlyOperations = readOnlyOperations;
     }
 }
