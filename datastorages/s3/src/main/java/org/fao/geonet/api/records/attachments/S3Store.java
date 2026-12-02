@@ -73,7 +73,9 @@ public class S3Store extends AbstractStore {
     @Override
     public List<MetadataResource> getResources(final ServiceContext context, final String metadataUuid,
             final MetadataResourceVisibility visibility, String filter, Boolean approved, boolean includeAdditionalIndexedProperties) throws Exception {
-        final int metadataId = canEdit(context, metadataUuid, approved);
+        // Same as the other stores: public resources for anyone who can view the record,
+        // private ones for users with download privilege.
+        final int metadataId = canDownload(context, metadataUuid, visibility, approved);
 
         final String metadataDir = getMetadataDir(metadataId);
         final String metadataDirPrefix = metadataDir + "/";
