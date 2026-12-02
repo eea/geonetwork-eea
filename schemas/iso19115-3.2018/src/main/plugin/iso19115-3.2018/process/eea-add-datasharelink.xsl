@@ -94,9 +94,6 @@
                     select="if ($isPublic) then 'Direct download' else if ($isInternal) then 'Direct download (Require authentication)' else 'Restricted download (Require authentication)'"/>
 
       <mrd:onLine>
-        <xsl:if test="not($isPublic)">
-          <xsl:attribute name="gco:nilReason" select="'withheld'"/>
-        </xsl:if>
         <cit:CI_OnlineResource>
           <cit:linkage>
             <gco:CharacterString><xsl:value-of select="concat($serverUrl, '/data/', $uuid)"/></gco:CharacterString>

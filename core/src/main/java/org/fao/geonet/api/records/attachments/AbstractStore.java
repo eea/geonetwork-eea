@@ -108,7 +108,7 @@ public abstract class AbstractStore implements Store {
         // approved when no approved copy exists (see issue #9433).
         boolean effectiveApproved = resolveApproved(metadataUuid, approved);
         int metadataId = getAndCheckMetadataId(metadataUuid, effectiveApproved);
-        // Private resources are listed for users who can download them (see canDownload),
+        // EEA: Private resources are listed for users who can download them (see canDownload),
         // not only for editors.
         boolean canAccessPrivate = getAccessManager(context).canEdit(context, String.valueOf(metadataId))
             || getAccessManager(context).canDownload(context, String.valueOf(metadataId));

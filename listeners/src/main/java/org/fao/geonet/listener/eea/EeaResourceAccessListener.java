@@ -35,11 +35,16 @@ import org.fao.geonet.domain.MetadataType;
 import org.fao.geonet.domain.OperationAllowedId;
 import org.fao.geonet.domain.ReservedGroup;
 import org.fao.geonet.domain.ReservedOperation;
+import org.fao.geonet.events.history.RecordPrivilegesChangeEvent;
 import org.fao.geonet.events.history.RecordUpdatedEvent;
+import org.fao.geonet.events.md.MetadataPublished;
+import org.fao.geonet.events.md.MetadataUnpublished;
 import org.fao.geonet.kernel.SchemaManager;
+import org.fao.geonet.kernel.XmlSerializer;
 import org.fao.geonet.kernel.datamanager.IMetadataIndexer;
 import org.fao.geonet.kernel.datamanager.IMetadataOperations;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
+import org.fao.geonet.kernel.schema.MetadataOperationFilterType;
 import org.fao.geonet.kernel.schema.MetadataSchema;
 import org.fao.geonet.kernel.schema.SavedQuery;
 import org.fao.geonet.kernel.search.IndexingMode;
@@ -47,13 +52,17 @@ import org.fao.geonet.kernel.search.submission.DirectIndexSubmitter;
 import org.fao.geonet.repository.GroupRepository;
 import org.fao.geonet.repository.OperationAllowedRepository;
 import org.fao.geonet.utils.Log;
+import org.fao.geonet.utils.Xml;
 import org.jdom.Element;
+import org.jdom.Namespace;
 import org.jdom.Text;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -68,7 +77,9 @@ import java.util.stream.Collectors;
  * EEA / Set download privileges and file store access from the resource identifier.
  *
  * <p>Triggered by {@link RecordUpdatedEvent}, which is published when an editing session
- * is closed (save &amp; close), when a draft is approved and on batch edits.
+ * is closed (save &amp; close), when a draft is approved and on batch edits, and by
+ * {@link MetadataPublished}, {@link MetadataUnpublished} and {@link RecordPrivilegesChangeEvent},
+ * because download for ALL depends on the record being published.
  *
  * <p>The resource identifier (extracted with the {@code eea-resourceid-get} saved query),
  * e.g. {@code ..._uwwtd-disc-pts-fin_i_2022-2023_v10_r00}, carries the access kind:
@@ -83,7 +94,8 @@ import java.util.stream.Collectors;
  * are made public for public records, private for internal and restricted records.
  *
  * <p>If {@code eea.resourceaccess.metadataxml.enabled}, the record is also saved as
- * XML in its files ({title}_metadata_{uuid}.xml), with the same visibility.
+ * XML in its files ({title}_metadata_{uuid}.xml), with the same visibility and
+ * without any withheld element.
  */
 @Component
 public class EeaResourceAccessListener implements ApplicationListener<RecordUpdatedEvent> {
@@ -133,16 +145,43 @@ public class EeaResourceAccessListener implements ApplicationListener<RecordUpda
 
     @Override
     public void onApplicationEvent(RecordUpdatedEvent event) {
-        if (!enabled) {
+        run(event.getMdId());
+    }
+
+    /**
+     * Publication usually happens after the editing session is closed: download for ALL
+     * depends on ALL having view, so the rule must run again.
+     *
+     * <p>Publish and unpublish events are fired in the middle of the privileges update
+     * (eg. the sharing panel sets view, then unsets download for ALL). Running before commit
+     * applies the rule once all privileges are set.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT, fallbackExecution = true)
+    public void onPublished(MetadataPublished event) {
+        run(event.getMd() == null ? null : event.getMd().getId());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT, fallbackExecution = true)
+    public void onUnpublished(MetadataUnpublished event) {
+        run(event.getMd() == null ? null : event.getMd().getId());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT, fallbackExecution = true)
+    public void onPrivilegesChanged(RecordPrivilegesChangeEvent event) {
+        run(event.getMdId());
+    }
+
+    private void run(Number metadataId) {
+        if (!enabled || metadataId == null) {
             return;
         }
         try {
-            apply(event.getMdId().intValue());
+            apply(metadataId.intValue());
         } catch (Exception e) {
-            // Never break the editing session because of this rule.
+            // Never break the editing session or the privileges update because of this rule.
             Log.error(Geonet.DATA_MANAGER, String.format(
                 "EEA resource access: error while setting access for record %s. Error is: %s",
-                event.getMdId(), e.getMessage()), e);
+                metadataId, e.getMessage()), e);
         }
     }
 
@@ -226,7 +265,7 @@ public class EeaResourceAccessListener implements ApplicationListener<RecordUpda
         }
 
         Element xml = metadata.getXmlData(false);
-        List<?> nodes = org.fao.geonet.utils.Xml.selectNodes(
+        List<?> nodes = Xml.selectNodes(
             xml, query.getXpath(), schema.getNamespaces());
         for (Object node : nodes) {
             String value = node instanceof Text
@@ -314,8 +353,9 @@ public class EeaResourceAccessListener implements ApplicationListener<RecordUpda
                 }
             }
 
+            Element xml = removeWithheldElements(metadata, schema);
             try (java.io.InputStream is = new java.io.ByteArrayInputStream(
-                metadata.getData().getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+                Xml.getString(xml).getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
                 store.putResource(context, uuid, filename, is, new java.util.Date(),
                     visibility, approved);
             }
@@ -326,6 +366,24 @@ public class EeaResourceAccessListener implements ApplicationListener<RecordUpda
                 "EEA resource access: can't save XML of record %s. Error is: %s",
                 uuid, e.getMessage()), e);
         }
+    }
+
+    /**
+     * The record without any withheld element: every operation filter of the schema
+     * (editing, download, dynamic, authenticated, group owner...) is applied,
+     * whatever the privileges of the readers of the file.
+     */
+    private Element removeWithheldElements(AbstractMetadata metadata, MetadataSchema schema)
+        throws Exception {
+        Element xml = metadata.getXmlData(false);
+        List<Namespace> namespaces = schema.getNamespaces();
+        List<String> filters = new ArrayList<>();
+        Arrays.stream(ReservedOperation.values()).map(Enum::name).forEach(filters::add);
+        Arrays.stream(MetadataOperationFilterType.values()).map(Enum::name).forEach(filters::add);
+        for (String filter : filters) {
+            XmlSerializer.removeFilteredElement(xml, schema.getOperationFilter(filter), namespaces);
+        }
+        return xml;
     }
 
     /**
