@@ -4,7 +4,8 @@
 #
 # 1. Search all records with linkUrl matching https://sdi.eea.europa.eu/webdav/datastore*
 # 2. For each record, use the batch editing API to delete the matching
-#    mdb:distributionInfo//mrd:onLine elements.
+#    mdb:distributionInfo//mrd:onLine elements, and remove the
+#    gco:nilReason="withheld" attribute on the Direct download link.
 #
 # Authentication: log in with a browser and copy the session cookies below
 # (or export them before calling the script).
@@ -23,6 +24,9 @@ DRY_RUN=${DRY_RUN:-true}
 UPDATE_DATESTAMP=${UPDATE_DATESTAMP:-false}
 # Also remove mrd:transferOptions left empty after removing the links
 REMOVE_EMPTY_TRANSFER_OPTIONS=${REMOVE_EMPTY_TRANSFER_OPTIONS:-false}
+# Also remove gco:nilReason="withheld" on the Direct download link (store link)
+REMOVE_DOWNLOAD_WITHHELD=${REMOVE_DOWNLOAD_WITHHELD:-true}
+DOWNLOAD_LINK_PREFIX=${DOWNLOAD_LINK_PREFIX:-https://sdi.eea.europa.eu/data/}
 PAGE_SIZE=${PAGE_SIZE:-2000}
 OUT_DIR=${OUT_DIR:-./output}
 
@@ -96,6 +100,11 @@ echo "$NB record(s) to process (list in $UUID_FILE)."
 # --- 2. Batch edit each record -------------------------------------------------
 XPATH="mdb:distributionInfo//mrd:onLine[starts-with(normalize-space(*/cit:linkage/gco:CharacterString), '${LINK_PREFIX}')]"
 EDITS="{\"xpath\": \"${XPATH}\", \"value\": \"<gn_delete></gn_delete>\"}"
+if [ "$REMOVE_DOWNLOAD_WITHHELD" = "true" ]; then
+  # Direct download link is now protected by the store download privileges
+  WITHHELD_XPATH="mdb:distributionInfo//mrd:onLine[starts-with(normalize-space(*/cit:linkage/gco:CharacterString), '${DOWNLOAD_LINK_PREFIX}')]/@gco:nilReason[. = 'withheld']"
+  EDITS="$EDITS, {\"xpath\": \"${WITHHELD_XPATH}\", \"value\": \"<gn_delete></gn_delete>\"}"
+fi
 if [ "$REMOVE_EMPTY_TRANSFER_OPTIONS" = "true" ]; then
   EDITS="$EDITS, {\"xpath\": \"mdb:distributionInfo/*/mrd:transferOptions[count(*/*) = 0]\", \"value\": \"<gn_delete></gn_delete>\"}"
 fi
