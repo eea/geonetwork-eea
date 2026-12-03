@@ -397,10 +397,10 @@ public class EeaResourceAccessListener implements ApplicationListener<RecordUpda
 
         String sanitizedTitle = titleWithoutAccents
             .replaceAll("[^a-zA-Z0-9\\-]", "_")
-            .replaceAll("_+", "_")
-            .replace("..", "_");
+            .replaceAll("_+", "_");
 
-        String suffix = String.format(METADATA_XML_SUFFIX_PATTERN, uuid);
+        String suffix = String.format(METADATA_XML_SUFFIX_PATTERN,
+            StringUtils.defaultString(uuid).replaceAll("[^a-zA-Z0-9\\-]", "_"));
         int maxTitleLength = Math.max(0, 120 - suffix.length());
         if (sanitizedTitle.length() > maxTitleLength) {
             sanitizedTitle = sanitizedTitle.substring(0, maxTitleLength);
