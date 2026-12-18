@@ -372,9 +372,15 @@ public class EsSearchManager implements ISearchManager {
                 return;
             }
 
+            Collection<Object> fieldValues = booleanFields.contains(fieldName)
+                ? values.stream()
+                    .map(v -> (Object) parseBoolean(String.valueOf(v)))
+                    .collect(Collectors.toList())
+                : values;
+
             boolean isMultivaluedField = fieldName.startsWith(Geonet.IndexFieldNames.OP_PREFIX) || arrayFields.contains(fieldName)
-                || values.size() > 1;
-            fieldMap.put(fieldName, isMultivaluedField ? values.toArray() : values.iterator().next());
+                || fieldValues.size() > 1;
+            fieldMap.put(fieldName, isMultivaluedField ? fieldValues.toArray() : fieldValues.iterator().next());
         });
         return fieldMap;
     }
@@ -924,7 +930,16 @@ public class EsSearchManager implements ISearchManager {
             response.hits().hits().forEach(r -> {
                 Hit h = (Hit) r;
 
-                docs.put(h.id(), (String) objectMapper.convertValue(h.source(), Map.class).get(Geonet.IndexFieldNames.DATABASE_CHANGE_DATE));
+                Map<?, ?> source = objectMapper.convertValue(h.source(), Map.class);
+                // Key on the database id, not the document id (the UUID); skip documents without one.
+                Object recordId = source.get(Geonet.IndexFieldNames.ID);
+                if (recordId == null || StringUtils.isBlank(recordId.toString())) {
+                    LOGGER.warn("Index document {} has no record id; skipped by the database synchronization.", h.id());
+                    return;
+                }
+
+                docs.put(recordId.toString(),
+                    (String) source.get(Geonet.IndexFieldNames.DATABASE_CHANGE_DATE));
             });
         } catch (Exception e) {
             LOGGER.error("Error while collecting all documents: {}", e.getMessage(), e);
@@ -1120,5 +1135,16 @@ public class EsSearchManager implements ISearchManager {
             throw new RuntimeException(
                 "Failed to get total size of resources for uuids: " + String.join(", ", uuids), e);
         }
+    }
+
+    /**
+     * Escape the query string syntax characters of a value, e.g. the colons of a
+     * <code>urn:</code> UUID, so it can be used as a term in a query string query.
+     * <p>
+     * Note that <code>&lt;</code> and <code>&gt;</code> can't be escaped in a query string query
+     * (Elasticsearch drops them), so values containing them are not fully covered.
+     */
+    public static String escapeQueryStringValue(String value) {
+        return value.replaceAll("([+\\-=&|><!(){}\\[\\]^\"~*?:\\\\/\\s])", "\\\\$1");
     }
 }

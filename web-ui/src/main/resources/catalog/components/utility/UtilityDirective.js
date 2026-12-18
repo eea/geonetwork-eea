@@ -112,8 +112,9 @@
 
   module.directive("gnRecordMosaic", [
     "$http",
+    "$filter",
     "gnLangs",
-    function ($http, gnLangs) {
+    function ($http, $filter, gnLangs) {
       return {
         restrict: "A",
         replace: true,
@@ -133,6 +134,10 @@
         templateUrl: "../../catalog/components/utility/" + "partials/mosaic.html",
         link: function (scope, element, attrs) {
           scope.images = [];
+          // Overview URLs preloaded (true once loaded). Until then the small
+          // thumbnail stored in the index (overview.data) is displayed, and it is
+          // kept if the URL fails or never answers.
+          scope.loaded = {};
           scope.imageSize = parseInt(attrs.imagesize) || 300;
 
           function getOverview(h) {
@@ -160,6 +165,22 @@
             if (scope.size) {
               scope.images = scope.images.slice(0, scope.size);
             }
+            preload(scope.images);
+          }
+
+          function preload(overviews) {
+            overviews.forEach(function (o) {
+              if (o.url && o.data && !(o.url in scope.loaded)) {
+                scope.loaded[o.url] = false;
+                var img = new Image();
+                img.onload = function () {
+                  scope.$applyAsync(function () {
+                    scope.loaded[o.url] = true;
+                  });
+                };
+                img.src = $filter("thumbnailUrlSize")(o.url, scope.imageSize);
+              }
+            });
           }
 
           // Home page tiles for the items ({uuid, link}, in display order) found in
@@ -211,6 +232,12 @@
             // Balanced rows, 4 columns at most (eg. 6 > 3+3, 7 > 4+3), 3 at least
             // so 1 or 2 records are not stretched to the full width (centred).
             scope.columns = Math.max(3, Math.ceil(count / Math.ceil(count / 4)) || 0);
+            // Only the displayed tiles, not the spare ones.
+            preload(
+              scope.tiles.slice(0, count).map(function (t) {
+                return t.image;
+              })
+            );
           }
 
           // Hide images failing to load (eg. 404). The error event does not bubble,
@@ -1780,7 +1807,7 @@
               .get("../api/logos/" + scope.orgKey + ".png", { cache: true })
               .then(function (r) {
                 scope.hasIcon = r.status === 200;
-              });
+              }, angular.noop);
           }
         }
       };
@@ -3042,21 +3069,30 @@
    * a formatter is loaded into the JS app
    * in order to have links to record to
    * open in current app.
+   *
+   * Links to other portals (eg. /myportal/api/records/...)
+   * are not converted because the record may be filtered
+   * out of the portal search. The host is removed instead,
+   * so the link stays on the host the user is browsing.
    */
   module.directive("gnApiLink", [
-    "$compile",
-    function ($compile) {
+    function () {
       return {
         restrict: "A",
         link: function (scope, element, attrs) {
-          var href = $(element).attr("href"),
-            apiPath = "/srv/api/records/";
-          if (href.indexOf(apiPath) != -1) {
-            $(element).attr(
-              "href",
-              href.replace(/.*\/srv\/api\/records\//, "#/metadata/")
+          var href = $(element).attr("href");
+          if (!href) {
+            return;
+          }
+          if (href.indexOf("/srv/api/records/") != -1) {
+            href = href.replace(/.*\/srv\/api\/records\//, "#/metadata/");
+          } else {
+            href = href.replace(
+              /^[a-z][a-z0-9+.-]*:\/\/[^/]+(?=\/[^?#]*\/api\/records\/)/i,
+              ""
             );
           }
+          $(element).attr("href", href);
         }
       };
     }
