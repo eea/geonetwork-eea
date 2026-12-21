@@ -58,6 +58,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -94,6 +95,17 @@ public class LinksApi {
     public static final String LOGGER = Geonet.GEONETWORK + ".api.links";
 
     private static final int NUMBER_OF_SUBSEQUENT_PROCESS_MBEAN_TO_KEEP = 5;
+
+    /**
+     * {@link Link} properties allowed in the sort parameter.
+     * <p>
+     * Spring Data keeps every unknown property name it is given in memory (CVE-2026-41716), so the
+     * names sent by the client must be checked before they reach the repository.
+     */
+    private static final Set<String> SORTABLE_PROPERTIES = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
+        "id", "url", "protocol", "linkType", "lastState", "lastCheck", "lastCheck.dateAndTimeUtc",
+        "linkStatus.statusValue")));
+
     @Autowired
     protected ApplicationContext appContext;
     @Autowired
@@ -220,6 +232,16 @@ public class LinksApi {
         return getLinks(filter, groupIdFilter, groupOwnerIdFilter, httpStatusValueFilter, excludeHarvestedMetadataFilter, pageRequest, userSession);
     }
 
+    private static void checkSortProperties(Sort sort) {
+        for (Sort.Order order : sort) {
+            if (!SORTABLE_PROPERTIES.contains(order.getProperty())) {
+                throw new IllegalArgumentException(String.format(
+                    "Links can not be sorted by the requested property. Supported properties are: %s.",
+                    String.join(", ", SORTABLE_PROPERTIES)));
+            }
+        }
+    }
+
     private Page<Link> getLinks(
         LinkFilter filter,
         Integer[] groupIdFilter,
@@ -228,6 +250,8 @@ public class LinksApi {
         boolean excludeHarvestedMetadataFilter,
         Pageable pageRequest,
         UserSession userSession) throws SQLException, JSONException {
+        checkSortProperties(pageRequest.getSort());
+
         Integer[] editingGroups = null;
         if (userSession.getProfile() != Profile.Administrator) {
             final List<Integer> editingGroupList = AccessManager.getGroups(userSession, Profile.Editor);

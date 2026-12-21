@@ -33,13 +33,17 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.util.ClassTypeInformation;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
@@ -94,6 +98,51 @@ public class LinksApiTest extends AbstractServiceIntegrationTest {
             .andExpect(status().isNoContent());
 
         Assert.assertEquals(0, linkRepository.count());
+    }
+
+    @Test
+    public void getLinksSortedBySupportedProperties() throws Exception {
+        final MockHttpSession httpSession = this.loginAsAdmin();
+        this.mockMvc = MockMvcBuilders.webAppContextSetup(this.wac).build();
+
+        for (String property : new String[]{
+            "id", "url", "protocol", "linkType", "lastState", "lastCheck", "lastCheck.dateAndTimeUtc", "linkStatus.statusValue"}) {
+            this.mockMvc.perform(get("/srv/api/records/links")
+                .param("sort", property + ",desc")
+                .session(httpSession)
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)));
+        }
+    }
+
+    /**
+     * Spring Data never releases the unknown property names it has been asked for (CVE-2026-41716).
+     */
+    @Test
+    public void getLinksRejectsUnknownSortPropertiesBeforeSpringDataCachesThem() throws Exception {
+        final MockHttpSession httpSession = this.loginAsAdmin();
+        this.mockMvc = MockMvcBuilders.webAppContextSetup(this.wac).build();
+
+        String unknown = "unknownLinkProperty";
+        MockHttpServletRequestBuilder[] requests = {
+            get("/srv/api/records/links").accept(MediaType.APPLICATION_JSON),
+            post("/srv/api/records/links").contentType(MediaType.APPLICATION_FORM_URLENCODED).accept(MediaType.APPLICATION_JSON),
+            get("/srv/api/records/links/csv")
+        };
+        for (int i = 0; i < requests.length; i++) {
+            // A supported property first: all the requested properties have to be checked.
+            this.mockMvc.perform(requests[i]
+                .param("sort", "url,asc")
+                .param("sort", unknown + i + ",asc")
+                .session(httpSession))
+                .andExpect(status().isBadRequest());
+        }
+
+        Map<?, ?> cachedProperties = (Map<?, ?>) ReflectionTestUtils.getField(ClassTypeInformation.from(Link.class), "fieldTypes");
+        for (int i = 0; i < requests.length; i++) {
+            Assert.assertFalse(cachedProperties.containsKey(unknown + i));
+        }
     }
 
     private void createTestData() throws Exception {
