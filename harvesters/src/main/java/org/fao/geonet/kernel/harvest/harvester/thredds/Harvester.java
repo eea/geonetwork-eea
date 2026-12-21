@@ -358,7 +358,7 @@ class Harvester extends BaseAligner<ThreddsParams> implements IHarvester<Harvest
         Lib.net.setupProxy(context);
 
         //--- load catalog
-        InvCatalogFactory factory = new InvCatalogFactory("default", true);
+        InvCatalogFactory factory = new SafeInvCatalogFactory("default", true);
         catalog = (InvCatalogImpl) factory.readXML(params.url);
         StringBuilder buff = new StringBuilder();
         if (!catalog.check(buff, true)) {
