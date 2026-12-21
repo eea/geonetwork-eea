@@ -102,13 +102,19 @@ public class GeonetTestFixture {
                 templateFs = FILE_SYSTEM_POOL.getTemplate();
 
                 Path templateDataDirectory = templateFs.dataDir;
-                IO.copyDirectoryOrFile(webappDir.resolve("WEB-INF/data"), templateDataDirectory, true, new DirectoryStream
+                // The data directory of a developer instance may contain gigabytes of records backups and caches.
+                // Do not load them in memory.
+                final Path webappDataDirectory = webappDir.resolve("WEB-INF/data");
+                final Path backupDirectory = webappDataDirectory.resolve("data/backup");
+                IO.copyDirectoryOrFile(webappDataDirectory, templateDataDirectory, true, new DirectoryStream
                     .Filter<Path>() {
                     @Override
                     public boolean accept(Path entry) throws IOException {
                         return !entry.toString().contains("schema_plugins") &&
                             !entry.getFileName().toString().startsWith(".") &&
                             !entry.getFileName().toString().endsWith(".iml") &&
+                            !entry.getFileName().toString().startsWith("wro4j-cache") &&
+                            !entry.startsWith(backupDirectory) &&
                             !entry.toString().contains("metadata_data") &&
                             !entry.toString().contains("removed") &&
                             !entry.toString().contains("metadata_subversion") &&
